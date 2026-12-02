@@ -7,39 +7,67 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any
 
-import pandas as pd
+RUN_ID_FILE = Path("reports/run_id.txt")
+MODEL_URI_FILE = Path("reports/model_uri.txt")
 
-try:
+
+def enabled() -> bool:
+    return bool(os.environ.get("MLFLOW_TRACKING_URI"))
+
+
+def start_run(experiment: str, params: dict[str, Any]):
+    """Открывает запуск, записывает параметры и сохраняет его идентификатор."""
+    if not enabled():
+        return None
     import mlflow
-    import mlflow.sklearn
-    from mlflow.models import infer_signature
 
-    MLFLOW_AVAILABLE = True
-except ImportError:  # pragma: no cover
-    MLFLOW_AVAILABLE = False
-
-def _enabled() -> bool:
-    return MLFLOW_AVAILABLE and bool(os.environ.get("MLFLOW_TRACKING_URI"))
-
-def start_run(experiment: str, params: dict[str, Any]) -> None:
-    if not _enabled():
-        return
     mlflow.set_experiment(experiment)
-    mlflow.start_run()
-    mlflow.log_params({k: v for k, v in params.items() if isinstance(v, (str, int, float, bool))})
+    run = mlflow.start_run()
+    mlflow.log_params(
+        {k: v for k, v in params.items() if isinstance(v, (str, int, float, bool))}
+    )
+    RUN_ID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    RUN_ID_FILE.write_text(run.info.run_id, encoding="utf-8")
+    return run
 
-def log_model(model, feature_names: list[str], sample: pd.DataFrame) -> None:
-    if not _enabled():
-        return
-    try:
-        signature = infer_signature(sample, model.predict(sample))
-        mlflow.sklearn.log_model(model, "model", signature=signature)
-    except Exception:  # pragma: no cover
-        mlflow.sklearn.log_model(model, "model")
 
 def log_metrics(metrics: dict[str, float]) -> None:
-    if not _enabled():
+    """Дописывает метрики в запуск, открытый на этапе train."""
+    if not enabled() or not RUN_ID_FILE.exists():
         return
-    mlflow.log_metrics(metrics)
+    import mlflow
+
+    run_id = RUN_ID_FILE.read_text(encoding="utf-8").strip()
+    with mlflow.start_run(run_id=run_id):
+        mlflow.log_metrics(metrics)
+
+
+def log_model(model, features: list[str], example) -> None:
+    """Сохраняет модель с сигнатурой, примером входа и явным окружением."""
+    if not enabled():
+        return
+    import cloudpickle
+    import mlflow
+    import pandas
+    import sklearn
+    from mlflow.models import infer_signature
+
+    signature = infer_signature(example, model.predict(example))
+    requirements = [
+        f"scikit-learn=={sklearn.__version__}",
+        f"pandas=={pandas.__version__}",
+        f"cloudpickle=={cloudpickle.__version__}",
+    ]
+    info = mlflow.sklearn.log_model(
+        model,
+        name="model",
+        signature=signature,
+        input_example=example.head(3),
+        serialization_format="cloudpickle",
+        pip_requirements=requirements,
+    )
+    MODEL_URI_FILE.parent.mkdir(parents=True, exist_ok=True)
+    MODEL_URI_FILE.write_text(info.model_uri, encoding="utf-8")
