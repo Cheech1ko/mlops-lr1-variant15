@@ -1,3 +1,7 @@
 __pycache__/
 *.py[cod]
 data/external/
+
+data/processed/
+data/features/
+models/
