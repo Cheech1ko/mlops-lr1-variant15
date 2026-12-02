@@ -25,6 +25,8 @@ uv export --frozen --no-hashes -o /content/requirements.lock.txt
 pip install -q -r /content/requirements.lock.txt
 
 
+```
+
 ## ЛР2. Эксперименты и реестр моделей
 
 - **Эксперимент MLflow (DagsHub):** https://dagshub.com/Cheech1ko/mlops-lr1-variant15.mlflow/#/experiments/0
