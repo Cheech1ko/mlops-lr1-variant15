@@ -104,8 +104,8 @@ stages:
       size: 12671630
     - path: src/tracking.py
       hash: md5
-      md5: c8c3f7b0bcec3d718da879d2eef71df2
-      size: 1449
+      md5: 059f613b877d5d226c0ccbc87b038d7e
+      size: 2484
     - path: src/train.py
       hash: md5
       md5: 5d2e1ffba70577a9d06b81b97d345b19
@@ -122,16 +122,16 @@ stages:
           primary_metric: recall_macro
         train:
           model: gradient_boosting
-          n_estimators: 300
-          max_depth: 4
+          n_estimators: 100
+          max_depth: 3
           min_samples_leaf: 2
           learning_rate: 0.1
           seed: 42
     outs:
     - path: models/model.joblib
       hash: md5
-      md5: 2996013b13cce0ae103ccdbb5d5b8287
-      size: 1962656
+      md5: 92528581de4a1a26ae4b546ea00da1ba
+      size: 395231
   evaluate:
     cmd: python -m src.evaluate
     deps:
@@ -141,16 +141,16 @@ stages:
       size: 26149781
     - path: models/model.joblib
       hash: md5
-      md5: 2996013b13cce0ae103ccdbb5d5b8287
-      size: 1962656
+      md5: a421ca737458eec82a966a215cc325f6
+      size: 1321311
     - path: src/evaluate.py
       hash: md5
       md5: d14b838315ac8ff3cd0e42fff5cab48d
       size: 2760
     - path: src/tracking.py
       hash: md5
-      md5: c8c3f7b0bcec3d718da879d2eef71df2
-      size: 1449
+      md5: 059f613b877d5d226c0ccbc87b038d7e
+      size: 2484
     - path: src/utils.py
       hash: md5
       md5: 3e9f2914438df9901fe6d89ad1bff48f
@@ -163,9 +163,9 @@ stages:
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: 03ecdded1445807544bb1de8f6eb1410
+      md5: 3271e8201913904177cdb0c7b914166e
       size: 120
     - path: reports/plots/confusion_matrix.csv
       hash: md5
-      md5: 8c5eafe2e63b2efdd919ec2211638f3f
+      md5: 31ed6c4b99b5ff696a71ccc0c2239066
       size: 97
