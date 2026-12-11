@@ -9,16 +9,16 @@ stages:
       size: 18332944
     - path: src/prepare.py
       hash: md5
-      md5: 8d00b7306fe0e6715f56e8c87caaadef
-      size: 3143
+      md5: 470ddea7550fe9585854754606396add
+      size: 2888
     - path: src/schema.py
       hash: md5
-      md5: 6f7988a9f7630d1c28ba48dc8fe3f794
-      size: 1016
+      md5: b99645e0a4328127acb17a863956e161
+      size: 3333
     - path: src/utils.py
       hash: md5
-      md5: 3e9f2914438df9901fe6d89ad1bff48f
-      size: 1435
+      md5: aac283a81501bae468a02a535cc99290
+      size: 1439
     params:
       params.yaml:
         data:
@@ -59,12 +59,12 @@ stages:
       size: 6015019
     - path: src/featurize.py
       hash: md5
-      md5: b9c3f5b8c49eec68fd8d55210310da95
-      size: 4247
+      md5: 4323b4828a3cc73fb9487a7943253be4
+      size: 4235
     - path: src/utils.py
       hash: md5
-      md5: 3e9f2914438df9901fe6d89ad1bff48f
-      size: 1435
+      md5: aac283a81501bae468a02a535cc99290
+      size: 1439
     params:
       params.yaml:
         data.drop:
@@ -108,12 +108,12 @@ stages:
       size: 2484
     - path: src/train.py
       hash: md5
-      md5: 5d2e1ffba70577a9d06b81b97d345b19
-      size: 2130
+      md5: e1ea6872f7e74c1256b8bf047b3728ce
+      size: 2133
     - path: src/utils.py
       hash: md5
-      md5: 3e9f2914438df9901fe6d89ad1bff48f
-      size: 1435
+      md5: aac283a81501bae468a02a535cc99290
+      size: 1439
     params:
       params.yaml:
         mlflow:
@@ -122,16 +122,16 @@ stages:
           primary_metric: recall_macro
         train:
           model: gradient_boosting
-          n_estimators: 100
-          max_depth: 3
+          n_estimators: 200
+          max_depth: 4
           min_samples_leaf: 2
           learning_rate: 0.1
           seed: 42
     outs:
     - path: models/model.joblib
       hash: md5
-      md5: 92528581de4a1a26ae4b546ea00da1ba
-      size: 395231
+      md5: a421ca737458eec82a966a215cc325f6
+      size: 1321311
   evaluate:
     cmd: python -m src.evaluate
     deps:
@@ -145,16 +145,16 @@ stages:
       size: 1321311
     - path: src/evaluate.py
       hash: md5
-      md5: d14b838315ac8ff3cd0e42fff5cab48d
-      size: 2760
+      md5: b32a6db28155a035ede5c7dbfdfc4302
+      size: 2811
     - path: src/tracking.py
       hash: md5
       md5: 059f613b877d5d226c0ccbc87b038d7e
       size: 2484
     - path: src/utils.py
       hash: md5
-      md5: 3e9f2914438df9901fe6d89ad1bff48f
-      size: 1435
+      md5: aac283a81501bae468a02a535cc99290
+      size: 1439
     params:
       params.yaml:
         data.target: readmitted

@@ -58,18 +58,26 @@ def main() -> None:
         ),
         "n_test": int(len(frame)),
     }
-    
+
     # Теперь ensure_parent правильно создает папку reports/
-    ensure_parent(METRICS_OUT).write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    ensure_parent(METRICS_OUT).write_text(
+        json.dumps(metrics, indent=2), encoding="utf-8"
+    )
 
     labels = sorted(y_test.unique())
     cm = confusion_matrix(y_test, y_pred, labels=labels)
-    cm_df = pd.DataFrame(cm, index=[f"true_{l}" for l in labels],
-                         columns=[f"pred_{l}" for l in labels])
+    cm_df = pd.DataFrame(
+        cm,
+        index=[f"true_{name}" for name in labels],
+        columns=[f"pred_{name}" for name in labels],
+    )
     ensure_parent(PLOT_OUT.parent).mkdir(parents=True, exist_ok=True)
     cm_df.to_csv(PLOT_OUT)
 
-    log.info("classification_report:\n%s", classification_report(y_test, y_pred, zero_division=0))
+    log.info(
+        "classification_report:\n%s",
+        classification_report(y_test, y_pred, zero_division=0),
+    )
     tracking.log_metrics({k: v for k, v in metrics.items() if k != "n_test"})
     log.info("метрики: %s", metrics)
 

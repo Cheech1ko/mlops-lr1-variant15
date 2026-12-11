@@ -54,7 +54,9 @@ def main() -> None:
 
     archive = download(args.source_url, Path(ing["raw_archive"]))
     # Указываем правильный путь к файлу внутри архива
-    csv_path = extract_csv(archive, "dataset_diabetes/diabetic_data.csv", Path(ing["raw_csv"]))
+    csv_path = extract_csv(
+        archive, "dataset_diabetes/diabetic_data.csv", Path(ing["raw_csv"])
+    )
 
     df = pd.read_csv(csv_path)
     log.info("исходный набор: %d строк, %d колонок", len(df), df.shape[1])
