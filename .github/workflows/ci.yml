@@ -65,6 +65,7 @@ jobs:
             echo "### Метрики после dvc repro"
             echo '```json'
             cat reports/metrics.json
+            echo
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
