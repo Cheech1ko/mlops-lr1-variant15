@@ -16,6 +16,7 @@ log = get_logger("train")
 FEATURES = Path("data/features/train.csv")
 MODEL_OUT = Path("models/model.joblib")
 
+
 def make_model(train_params: dict):
     name = train_params["model"]
     seed = int(train_params["seed"])
@@ -36,6 +37,7 @@ def make_model(train_params: dict):
             random_state=seed,
         )
     raise ValueError(f"неизвестная модель: {name}")
+
 
 def main() -> None:
     params = load_params()
@@ -59,6 +61,7 @@ def main() -> None:
     log.info(
         "обучено: %s на %d строках -> %s", train_params["model"], len(frame), MODEL_OUT
     )
+
 
 if __name__ == "__main__":
     main()

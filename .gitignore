@@ -5,3 +5,6 @@ data/external/
 data/processed/
 data/features/
 models/
+*.pyc
+.ruff_cache/
+.pytest_cache/

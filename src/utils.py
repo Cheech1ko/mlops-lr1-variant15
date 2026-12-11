@@ -12,6 +12,7 @@ import yaml
 
 PARAMS_PATH = Path("params.yaml")
 
+
 def load_params(path: Path | str = PARAMS_PATH) -> dict[str, Any]:
     """Читает params.yaml. safe_load не исполняет произвольные теги YAML."""
     text = Path(path).read_text(encoding="utf-8")
@@ -20,10 +21,12 @@ def load_params(path: Path | str = PARAMS_PATH) -> dict[str, Any]:
         raise TypeError(f"{path}: ожидался словарь параметров")
     return params
 
+
 def set_seed(seed: int) -> np.random.Generator:
     """Фиксирует случайность и возвращает генератор NumPy для явной передачи."""
     random.seed(seed)
     return np.random.default_rng(seed)
+
 
 def get_logger(name: str) -> logging.Logger:
     logging.basicConfig(
@@ -32,6 +35,7 @@ def get_logger(name: str) -> logging.Logger:
         datefmt="%H:%M:%S",
     )
     return logging.getLogger(name)
+
 
 def ensure_parent(path: Path) -> Path:
     """Создаёт каталог для файла, если его нет, и возвращает путь."""
