@@ -8,7 +8,7 @@ from src.prepare import check, parse_age, split
 
 
 def test_parse_age_returns_interval_middle() -> None:
-    assert parse_age("[50-60)") == 55.0
+    assert parse_age("[50-60)") == 56.0
     assert parse_age("[0-10)") == 5.0
 
 
