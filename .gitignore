@@ -8,3 +8,9 @@ models/
 *.pyc
 .ruff_cache/
 .pytest_cache/
+site/
+data/stream/
+reports/predictions.csv
+reports/drift.html
+reports/drift.json
+reports/target_drift.html
