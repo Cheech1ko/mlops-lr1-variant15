@@ -44,5 +44,12 @@ mlflow:
   model_name: diabetes-readmission-classifier
   primary_metric: recall_macro
 monitor:
-  drift_share_threshold: 0.3
-  min_recall_on_stream: 0.5
+  drift_share_threshold: 0.3   # доля дрейфующих признаков
+  min_recall_on_stream: 0.5    # минимально допустимый recall_macro на потоке
+  stream_age_from: 60          # поток: возраст в (60, 80]
+  stream_age_to: 80
+  max_rows: 20000              # подвыборка для отчёта Evidently
+holdout:
+  min_age: 80                  # отложенная выборка: возраст > 80
+retrain:
+  min_gain: 0.0                # на сколько кандидат должен быть лучше champion

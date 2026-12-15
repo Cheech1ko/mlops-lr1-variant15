@@ -1,0 +1,92 @@
+name: Переобучение по расписанию
+
+on:
+  schedule:
+    - cron: "23 2 * * 1" # каждый понедельник, 02:23 UTC
+  workflow_dispatch:
+    inputs:
+      age_threshold:
+        description: "Верхняя граница возраста в обучающей выборке"
+        default: "80"
+
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.DAGSHUB_TOKEN }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.DAGSHUB_TOKEN }}
+      MLFLOW_TRACKING_URI: ${{ vars.MLFLOW_TRACKING_URI }}
+      MLFLOW_TRACKING_USERNAME: ${{ secrets.DAGSHUB_USERNAME }}
+      MLFLOW_TRACKING_PASSWORD: ${{ secrets.DAGSHUB_TOKEN }}
+      AGE_THRESHOLD: ${{ inputs.age_threshold || '80' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - run: uv sync --locked
+
+      - name: Данные из хранилища
+        run: uv run dvc pull
+
+      - name: Новая порция данных (окно обучения расширяется)
+        run: uv run python -m src.retrain --age-threshold "$AGE_THRESHOLD"
+
+      - name: Обучение на обновлённых данных
+        run: uv run dvc repro
+
+      - name: Что-то изменилось?
+        id: changed
+        run: |
+          if git diff --quiet -- params.yaml dvc.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "### Переобучение: данные и параметры не изменились" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Препроцессор к запуску и кандидат в реестр
+        if: steps.changed.outputs.changed == 'true'
+        run: |
+          uv run python -m src.attach
+          uv run python -m src.registry register
+
+      - name: Сравнение с champion на отложенной выборке
+        id: compare
+        if: steps.changed.outputs.changed == 'true'
+        run: uv run python -m src.compare
+
+      - name: Итог в сводку запуска
+        if: steps.changed.outputs.changed == 'true'
+        run: |
+          {
+            echo "### Переобучение: продвижение = ${{ steps.compare.outputs.promoted }}"
+            echo '```json'
+            cat reports/compare.json
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Данные и артефакты в хранилище
+        if: steps.compare.outputs.promoted == 'true'
+        run: uv run dvc push
+
+      - name: Зафиксировать версию в репозитории
+        if: steps.compare.outputs.promoted == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add params.yaml dvc.lock reports
+          git add -f reports/compare.json
+          git commit -m "переобучение $(date -u +%F): champion v${{ steps.compare.outputs.version }}"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push

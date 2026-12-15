@@ -1,12 +1,12 @@
 """Пакетное предсказание для новой порции данных.
 
-    python -m src.predict --input data/raw/diabetic_data.csv \\
-        --output reports/predictions.csv
-    python -m src.predict --input ... --output ... --from-registry champion
+    python -m src.predict --input data/stream/age_60_80.csv --from-registry champion
+    python -m src.predict --input data/raw/diabetic_data.csv --output out.csv
 
 Источник модели: локальный файл models/model.joblib (по умолчанию) или версия
-из реестра MLflow по алиасу. Признаки строятся сохранённым препроцессором, то
-есть тем же кодом, что и в пайплайне.
+из реестра MLflow по алиасу. Признаки строятся препроцессором, который обучался
+вместе с моделью, то есть тем же кодом, что и в пайплайне, а результат
+приводится к списку колонок, на которых модель обучалась.
 """
 
 from __future__ import annotations
@@ -14,31 +14,27 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import joblib
 import pandas as pd
 
+from src import versions
 from src.utils import ensure_parent, get_logger, load_params
+from src.versions import MODEL_FILE, PREPROCESSOR_FILE  # noqa: F401
 
 log = get_logger("predict")
 
-MODEL_FILE = Path("models/model.joblib")
-PREPROCESSOR_FILE = Path("models/preprocessor.joblib")
+ID_COLUMNS = ["encounter_id", "patient_nbr"]
 
 
 def load_local() -> tuple:
     """Модель, порядок её признаков и препроцессор из локальных файлов."""
-    bundle = joblib.load(MODEL_FILE)
-    preprocessor = joblib.load(PREPROCESSOR_FILE)
-    return bundle["model"], list(bundle["features"]), preprocessor
+    loaded = versions.load_local()
+    return loaded.model, loaded.features, loaded.preprocessor
 
 
 def load_from_registry(model_name: str, alias: str) -> tuple:
-    """Модель из реестра MLflow по алиасу; препроцессор берётся локальный."""
-    import mlflow
-
-    model = mlflow.sklearn.load_model(f"models:/{model_name}@{alias}")
-    preprocessor = joblib.load(PREPROCESSOR_FILE)
-    return model, list(model.feature_names_in_), preprocessor
+    """Версия модели по алиасу вместе с её препроцессором."""
+    loaded = versions.load_alias(model_name, alias)
+    return loaded.model, loaded.features, loaded.preprocessor
 
 
 def build_features(
@@ -74,7 +70,7 @@ def predict_frame(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--input", required=True, type=Path)
-    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--output", type=Path, default=Path("reports/predictions.csv"))
     parser.add_argument("--from-registry", default=None, metavar="ALIAS")
     args = parser.parse_args()
 
@@ -82,17 +78,25 @@ def main() -> None:
     target = params["data"]["target"]
 
     if args.from_registry:
-        model, features, preprocessor = load_from_registry(
-            params["mlflow"]["model_name"], args.from_registry
-        )
+        loaded = versions.load_alias(params["mlflow"]["model_name"], args.from_registry)
     else:
-        model, features, preprocessor = load_local()
+        loaded = versions.load_local()
 
-    frame = pd.read_csv(args.input).drop(columns=[target], errors="ignore")
-    result = frame.copy()
-    result["prediction"] = predict_frame(frame, model, preprocessor, features)
+    frame = pd.read_csv(args.input)
+    features_frame = frame.drop(columns=[target], errors="ignore")
+    labels = predict_frame(
+        features_frame, loaded.model, loaded.preprocessor, loaded.features
+    )
+
+    result = frame[[c for c in ID_COLUMNS if c in frame.columns]].copy()
+    result["prediction"] = labels
     result.to_csv(ensure_parent(args.output), index=False)
-    log.info("предсказано %d строк -> %s", len(result), args.output)
+    log.info(
+        "модель: %s; предсказано %d строк -> %s",
+        loaded.source,
+        len(result),
+        args.output,
+    )
 
 
 if __name__ == "__main__":
