@@ -29,3 +29,20 @@ def test_score_uses_the_versions_own_preprocessor(fitted, raw_frame) -> None:
     result = score(loaded, raw_frame, "readmitted")
     assert set(result) == {"recall_macro", "f1_macro", "accuracy"}
     assert all(0.0 <= value <= 1.0 for value in result.values())
+
+
+@pytest.mark.parametrize(
+    ("absolute", "champion", "expected"),
+    [
+        (0.40, None, 0.40),  # действующей модели нет: остаётся абсолютный порог
+        (0.40, 0.3912, 0.391),  # группа сложнее: порог по действующей модели
+        (0.40, 0.4012, 0.40),  # действующая выше абсолютного: порог не снижается
+        (0.40, 0.3961, 0.396),  # округление вниз, без потери из-за float
+    ],
+)
+def test_retrain_gate_follows_the_champion_but_never_exceeds_absolute(
+    absolute, champion, expected
+) -> None:
+    from src.compare import gate_value
+
+    assert gate_value(absolute, champion) == expected
