@@ -10,7 +10,9 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import math
 import os
 from pathlib import Path
 
@@ -32,6 +34,21 @@ def should_promote(
 ) -> bool:
     """Кандидат продвигается, если действующей модели нет или он лучше на min_gain."""
     return champion is None or challenger > champion + min_gain
+
+
+def gate_value(absolute: float, champion_recall: float | None) -> float:
+    """Порог ``evaluate`` на время переобучения.
+
+    Абсолютный порог (0.40) задан для тестовой выборки старше 60 лет. Окно
+    обучения расширяется, тестовая выборка становится старше и объективно сложнее,
+    и тот же порог перестаёт быть достижимым даже для действующей модели. Поэтому
+    порог не выше результата действующей модели на этой же выборке (с округлением
+    вниз): кандидат хуже champion дальше не проходит. Если champion на новой
+    выборке выше абсолютного порога, остаётся абсолютный.
+    """
+    if champion_recall is None:
+        return absolute
+    return min(absolute, math.floor(champion_recall * 1000) / 1000)
 
 
 def score(loaded: versions.Loaded, holdout: pd.DataFrame, target: str) -> dict:
@@ -71,10 +88,44 @@ def write_github_output(promoted: bool, version: str) -> None:
             handle.write(f"version={version}\n")
 
 
+def print_gate(params: dict) -> None:
+    """Печатает порог evaluate для нового окна (только число, остальное - в stderr)."""
+    name = params["mlflow"]["model_name"]
+    target = params["data"]["target"]
+    metric = params["mlflow"]["primary_metric"]
+    absolute = float(
+        params["retrain"].get("absolute_min_recall", params["evaluate"]["min_recall"])
+    )
+    champion = versions.get_alias(name, "champion")
+    recall = None
+    if champion is not None:
+        holdout = select_age_range(
+            pd.read_csv(params["data"]["raw"]), float(params["holdout"]["min_age"])
+        )
+        loaded = versions.load_version(name, champion, strict=True)
+        recall = score(loaded, holdout, target)[metric]
+        log.info(
+            "champion v%s на отложенной выборке: %s = %s",
+            champion.version,
+            metric,
+            recall,
+        )
+    print(f"{gate_value(absolute, recall):g}")
+
+
 def main() -> None:
     from mlflow.tracking import MlflowClient
 
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--floor", action="store_true", help="только напечатать порог для evaluate"
+    )
+    args = parser.parse_args()
+
     params = load_params()
+    if args.floor:
+        print_gate(params)
+        return
     name = params["mlflow"]["model_name"]
     metric = params["mlflow"]["primary_metric"]
     target = params["data"]["target"]

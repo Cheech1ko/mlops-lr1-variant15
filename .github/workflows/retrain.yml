@@ -38,14 +38,35 @@ jobs:
       - name: Данные из хранилища
         run: uv run dvc pull
 
+      - name: Порог качества для нового окна
+        id: gate
+        run: |
+          floor=$(uv run python -m src.compare --floor)
+          echo "floor=$floor" >> "$GITHUB_OUTPUT"
+          echo "Порог recall_macro для evaluate: $floor"
+
       - name: Новая порция данных (окно обучения расширяется)
-        run: uv run python -m src.retrain --age-threshold "$AGE_THRESHOLD"
+        run: |
+          uv run python -m src.retrain --age-threshold "$AGE_THRESHOLD" \
+            --min-recall "${{ steps.gate.outputs.floor }}"
 
       - name: Обучение на обновлённых данных
+        id: repro
+        continue-on-error: true
         run: uv run dvc repro
+
+      - name: Кандидат не прошёл порог качества
+        if: steps.repro.outcome == 'failure'
+        run: |
+          {
+            echo "### Переобучение: кандидат не прошёл порог evaluate"
+            echo "Порог recall_macro: ${{ steps.gate.outputs.floor }}."
+            echo "Действующая модель (champion) не менялась."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Что-то изменилось?
         id: changed
+        if: steps.repro.outcome == 'success'
         run: |
           if git diff --quiet -- params.yaml dvc.lock; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
